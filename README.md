@@ -62,7 +62,7 @@ _cv-source/                source HTML du CV (cv-2026-11), scripts de contrôle,
 sitemap.xml, robots.txt, site.webmanifest, CNAME
 ```
 
-Les dossiers commençant par un tiret bas ne sont pas publiés par GitHub Pages. Les fichiers sources lourds (PNG d'origine, export complet de Claude Design) restent sur le disque et sont ignorés par git.
+Les dossiers commençant par un tiret bas ne sont pas publiés par GitHub Pages. Les fichiers sources lourds (PNG d'origine, export complet de la maquette) restent sur le disque et sont ignorés par git.
 
 Le PDF du CV, `assets/cv/CV_Camille_Sauton.pdf`, est produit par WeasyPrint depuis `_cv-source/cv-2026-11/CV_Camille_Sauton.html`, avec les polices du site embarquées, afin de s'afficher sur mobile et de se lire dans le bon ordre par les lecteurs de CV automatisés ; la notice est dans `_cv-source/cv-2026-11/LISEZMOI.md`.
 
