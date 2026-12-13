@@ -1,0 +1,3 @@
+# Fichiers du dépôt qui ne sont pas publiés sur le site.
+exclude:
+  - README.md
