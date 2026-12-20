@@ -1,0 +1,13 @@
+Three.js 0.187.0
+Source : paquet "three" du registre npm (https://registry.npmjs.org/three/-/three-0.187.0.tgz), récupéré le 12 décembre 2026.
+Licence : MIT (voir LICENSE).
+
+Fichiers repris tels quels, sans modification :
+  three.module.js                        build/three.module.js
+  three.core.js                          build/three.core.js (importé par three.module.js)
+  addons/loaders/GLTFLoader.js           examples/jsm/loaders/GLTFLoader.js
+  addons/utils/BufferGeometryUtils.js    examples/jsm/utils/BufferGeometryUtils.js (importé par GLTFLoader.js)
+  addons/utils/SkeletonUtils.js          examples/jsm/utils/SkeletonUtils.js (importé par GLTFLoader.js)
+  addons/libs/meshopt_decoder.module.js  examples/jsm/libs/meshopt_decoder.module.js (décodeur des fichiers 3D compressés, licence MIT, bibliothèque meshoptimizer)
+
+Cette version ne fournit plus de fichier minifié (three.module.min.js) : ce sont les fichiers non minifiés qui sont repris.

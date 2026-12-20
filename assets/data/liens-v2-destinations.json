@@ -1,0 +1,150 @@
+{
+  "a_lire": [
+    "Destinations de la page de liens : le seul endroit où régler libellés, adresses et textes du jeu, sans toucher à la scène.",
+    "Chaque destination a un identifiant, le libellé de son repère, son adresse, le libellé de son bouton d'ouverture et le libellé de sa quête dans le journal.",
+    "La première quête a plusieurs variantes datées. Une seule est active : celle que nomme variante_active (le_q, instagram ou newsletter). Le script applique la variante active au repère, au menu, au dialogue et au bouton.",
+    "debut et fin sont des dates au format AAAA-MM-JJ ; null veut dire que la date n'est pas encore fixée.",
+    "dialogue est la liste des courtes lignes de la boîte de dialogue, une ligne par élément.",
+    "Les liens écrits dans liens-v2/index.html servent quand le script ne tourne pas : à la bascule de variante, les y reporter aussi.",
+    "accueil : position de chaque repère sur l'image d'accueil, en pourcentage de l'image (x depuis la gauche, y depuis le haut), par format. Calculée en projetant les points 3D depuis le départ A. À recalculer et à reporter dans liens-v2/index.html si le monde ou le cadrage changent.",
+    "textes_provisoires : la liste des clés dont le texte est provisoire, à remplacer en phase 4.",
+    "Les textes de l'accueil (titre, invitation « Le mini-jeu se charge… » puis « Toucher pour lancer », « ou passer l'animation », attente « La loutre fouille dans son sac… », menu) sont écrits dans liens-v2/index.html, car ils doivent s'afficher sans script. Ceux de l'invitation et de l'attente sont provisoires."
+  ],
+  "textes_provisoires": [
+    "interface.reprendre",
+    "interface.lancer_menu",
+    "interface.objets",
+    "destinations[].quete",
+    "destinations[].bouton",
+    "destinations[q].variantes[instagram].dialogue",
+    "destinations[q].variantes[instagram].libelle",
+    "destinations[q].variantes[instagram].bouton",
+    "interface.comment_jouer",
+    "interface.lien_ouvert",
+    "interface.revoila",
+    "interface.succes_toutes_berges",
+    "interface.berge_decouverte"
+  ],
+  "accueil": {
+    "formats": {
+      "portrait": {
+        "image": "/assets/img/liens-v2/accueil-portrait.webp",
+        "largeur": 720,
+        "hauteur": 1440
+      },
+      "paysage": {
+        "image": "/assets/img/liens-v2/accueil-paysage.webp",
+        "largeur": 1600,
+        "hauteur": 1000
+      }
+    },
+    "loutre": {
+      "portrait": { "x": 27.6, "y": 63.1 },
+      "paysage": { "x": 41.3, "y": 79.2 }
+    },
+    "distances_depuis_le_depart": { "q": 8, "site": 18, "projets": 27 }
+  },
+  "interface": {
+    "passer": "Passer",
+    "remonter_courant": "Remonter le courant",
+    "suivre_courant": "Suivre le courant",
+    "quete_accomplie": "Quête de berge accomplie",
+    "berge_decouverte": "Nouvelle berge découverte",
+    "fiche_nom": "Écrevisse d'Amérique",
+    "fiche_mention": "Espèce invasive",
+    "espece_retiree": "Espèce invasive retirée",
+    "succes": "Succès",
+    "succes_onglet": "Succès",
+    "succes_cache": "Succès caché",
+    "succes_a_debloquer": "à débloquer",
+    "succes_premiere_visite": "Première visite",
+    "jauges": {
+      "souffle": "Souffle",
+      "faim": "Faim",
+      "sante": "Santé de la rivière"
+    },
+    "journal": "Quêtes de berge",
+    "trouvailles": "Trouvailles",
+    "case_vide": "Case vide",
+    "objets": {
+      "galets": "Galets du cairn",
+      "queue": "Queue d'écrevisse"
+    },
+    "son": "Son : coupé",
+    "reprendre": "Reprendre",
+    "lancer_menu": "Lancer le mini-jeu",
+    "titre_site": "LUNTRAE.fr",
+    "comment_jouer": {
+      "titre": "Comment jouer",
+      "texte": "Suis le courant pour avancer d'une étape, remonte-le pour revenir. Chaque étape t'ouvre un de mes liens. Tous les liens restent dans le menu.",
+      "tactile": "La loutre attend ton signal. Flèche vers le haut : suivre le courant. Flèche vers le bas : le remonter. Tu peux aussi toucher une étape voisine.",
+      "clavier": "La loutre attend ton signal. Flèche haut, Z ou W : suivre le courant. Flèche bas ou S : le remonter. Entrée ouvre le lien de l'étape, Échap le menu.",
+      "fermer": "J'ai compris"
+    },
+    "lien_ouvert": "lien ouvert",
+    "revoila": "Te revoilà !",
+    "succes_toutes_berges": "Toutes les berges explorées. Le Q, le site et les projets : tu as fait le tour du coin.",
+    "succes_premier_plongeon": "Premier plongeon. Ses narines et ses oreilles se ferment sous l'eau.",
+    "succes_gardienne": "Gardienne de la rivière. Une écrevisse d'Amérique en moins, la rivière respire.",
+    "succes_noctambule": "Noctambule. Comme la loutre d'Europe, tu préfères la nuit."
+  },
+  "destinations": [
+    {
+      "identifiant": "q",
+      "variante_active": "le_q",
+      "accueil": { "portrait": { "x": 80.3, "y": 49.8 }, "paysage": { "x": 79, "y": 56.9 } },
+      "variantes": [
+        {
+          "identifiant": "le_q",
+          "debut": "2026-11-23",
+          "fin": null,
+          "libelle": "Le Q",
+          "adresse": "/le-q/?source=liens",
+          "bouton": "Ouvrir Le Q",
+          "quete": "Rejoindre l'autre loutre",
+          "dialogue": [
+            "Sal(o)utre ! Nous, les loutres d'Europe, on vit chacune de notre côté, mais on se laisse des messages le long de la rivière. Je guette les passants pour Camille, qui en récolte aussi : Le Q, quelques questions sur tes écrans, tes engagements et l'art. Anonyme, pas la rivière à boire, et pour la bonne cause. Tu joues le jeu ?"
+          ]
+        },
+        {
+          "identifiant": "instagram",
+          "debut": null,
+          "fin": null,
+          "libelle": "Instagram",
+          "adresse": "https://www.instagram.com/luntrae/",
+          "bouton": "Suivre LUNTRAE",
+          "quete": "Rejoindre l'autre loutre",
+          "dialogue": [
+            "[TEXTE À FOURNIR PAR CAMILLE] Dialogue de la variante Instagram."
+          ]
+        },
+        {
+          "identifiant": "newsletter",
+          "debut": null,
+          "fin": null,
+          "libelle": "",
+          "adresse": "",
+          "bouton": "",
+          "quete": "",
+          "dialogue": []
+        }
+      ]
+    },
+    {
+      "identifiant": "site",
+      "libelle": "LUNTRAE.fr",
+      "adresse": "/",
+      "bouton": "Entrer sur le site",
+      "quete": "Remonter jusqu'à la grotte",
+      "accueil": { "portrait": { "x": 71.6, "y": 48 }, "paysage": { "x": 74.5, "y": 53 } }
+    },
+    {
+      "identifiant": "projets",
+      "libelle": "Projets",
+      "adresse": "/projets/",
+      "bouton": "Voir les projets",
+      "quete": "Bâtir le cairn de la catiche",
+      "accueil": { "portrait": { "x": 81.6, "y": 46.1 }, "paysage": { "x": 81.9, "y": 49 } }
+    }
+  ]
+}
