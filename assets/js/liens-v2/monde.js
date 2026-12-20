@@ -508,31 +508,10 @@ export function construireMonde(scene, { qualite = 'haute' } = {}) {
   ruban.name = 'eau'; ruban.userData.deformer = true;
   monde.add(ruban);
 
-  /* Des débris (feuilles, brindilles) qui dérivent avec le courant : ils montrent le sens de l'eau. */
+  /* La ligne du courant, au milieu de la rivière (roseaux, lucioles, place des écrevisses). */
   const courbeRiviere = new CatmullRomCurve3(RIVIERE.map(([x, z, n]) => new Vector3(x, n, z)), false, 'centripetal');
   const longueurRiviere = courbeRiviere.getLength();
-  const mDebris = [new MeshStandardMaterial({ color: '#4c5a3c', roughness: 1 }), new MeshStandardMaterial({ color: COULEURS.bois, roughness: 1 })];
-  const debris = [];
-  for (let i = 0; i < 0; i++) {   // étape C2 : retirés (nénuphars octogonaux, bâton noir)
-    const d = new Mesh(i % 3 ? new CylinderGeometry(0.09 + (i % 4) * 0.025, 0.09, 0.015, 7) : new BoxGeometry(0.4, 0.025, 0.04), mDebris[i % 3 ? 0 : 1]);
-    d.userData.u = (i * 0.137) % 1;
-    d.userData.travers = Math.sin(i * 2.7) * 0.55;
-    d.userData.tourne = Math.sin(i * 1.3);
-    debris.push(d);
-    monde.add(d);
-  }
-  const point = new Vector3(), tangente = new Vector3();
-  const placerDebris = (dt) => {
-    for (const d of debris) {
-      d.userData.u = (d.userData.u + dt * 0.9 / longueurRiviere) % 1;
-      courbeRiviere.getPointAt(d.userData.u, point);
-      courbeRiviere.getTangentAt(d.userData.u, tangente);
-      const demi = prochesDeLaRiviere(point.x, point.z).demi;
-      d.position.set(point.x - tangente.z * d.userData.travers * demi, point.y + 0.03, serre(point.z + tangente.x * d.userData.travers * demi));
-      d.rotation.y += dt * 0.3 * d.userData.tourne;
-    }
-  };
-  placerDebris(0);
+
 
   let prochainAnneau = 0;
   const eau = {
@@ -555,7 +534,7 @@ export function construireMonde(scene, { qualite = 'haute' } = {}) {
       eauMat.opacity = melanger(0.8, 0.58, this.clarte);
     },
     animer(dt, t, mouvement) {
-      if (mouvement) { temps.value = t; placerDebris(dt); }
+      if (mouvement) { temps.value = t; }
       if (Math.abs(this.cibleClarte - this.clarte) > 0.001) {
         this.clarte += (this.cibleClarte - this.clarte) * (1 - Math.exp(-dt * 1.2));
         this.appliquer();
@@ -851,44 +830,6 @@ export function construireMonde(scene, { qualite = 'haute' } = {}) {
   /* La grotte : un demi-tunnel creux, fermé au fond, éclairé de l'intérieur par une lumière chaude. */
   const grotte = new Group();
   grotte.name = 'grotte';
-  // Parois en roche arrondie et moussue : la voûte est bosselée doucement, ombrée sans facettes, et teintée de mousse
-  // vers le bas et par taches.
-  const mGrotte = new MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.82, side: DoubleSide });
-  // Étape C : une voûte creusée par l'eau, en creux arrondis qui se suivent ; des parois
-  // en strates (de petits ressauts horizontaux) ; une pierre chaude (beige, ocre, brun clair), plus sombre et luisante au
-  // ras de l'eau ; un peu de mousse seulement près de l'entrée.
-  const voute = new CylinderGeometry(RAYON_GROTTE, RAYON_GROTTE, LONGUEUR_GROTTE, 72, 64, true, 0, Math.PI);
-  {
-    const p = voute.attributes.position, teintes = [], cc = new Color();
-    const ocre = new Color('#8b745c'), beige = new Color('#a48d72'), brun = new Color('#6b5846'), mouille = new Color('#3f352c'), mousse = new Color('#4a5e3f');
-    const frac = (v) => v - Math.floor(v);
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x);   // y : le long de la grotte ; a : l'angle autour de l'axe
-      const h = Math.max(0, x) / RAYON_GROTTE;                                     // hauteur relative (avant la rotation, x monte) : 0 au pied, 1 en haut
-      const le = y + LONGUEUR_GROTTE / 2;                                          // distance depuis l'entrée
-      // voûte creusée par l'eau : de grands creux arrondis, en écailles, plus marqués en haut
-      const creux = 0.16 * h * (0.5 + 0.5 * Math.sin(le * 1.3 + a * 2.1)) * (0.5 + 0.5 * Math.sin(le * 0.7 - a * 3.3 + 1.0));
-      // strates : de petits ressauts horizontaux sur les parois (une marche tous les 18 cm environ)
-      const hauteur = RAYON_GROTTE * h, strate = frac(hauteur / 0.18 + 0.15 * Math.sin(le * 0.9));
-      const ressaut = 0.07 * (1 - h * 0.7) * (strate < 0.3 ? strate / 0.3 : 1) + 0.05 * (1 - h) * Math.sin(le * 0.45 + 1.7);
-      const k = 1 - creux + ressaut;
-      p.setXYZ(i, x * k, y, z * k);
-      const bande = strate < 0.3 ? 0.0 : 0.5 + 0.5 * Math.sin(hauteur / 0.18 * 2.4 + le * 0.3);   // le dessous de chaque strate, plus sombre
-      cc.copy(brun).lerp(ocre, 0.4 + 0.6 * bande).lerp(beige, bande * 0.6).lerp(brun, 0.4 * (0.5 + 0.5 * Math.sin(le * 1.7 + a * 4.0)));
-      cc.lerp(mouille, lisser(0.12, 0.0, h) * 0.8);                                 // au ras de l'eau : sombre et mouillée
-      cc.lerp(mousse, lisser(3.0, 0.5, le) * lisser(0.5, 0.15, h) * 0.6);          // un peu de mousse près de l'entrée
-      teintes.push(cc.r, cc.g, cc.b);
-    }
-    voute.setAttribute('color', new Float32BufferAttribute(teintes, 3));
-    voute.computeVertexNormals();
-  }
-  voute.rotateZ(Math.PI / 2);
-  const angleGrotte = Math.atan2(-AXE_GROTTE.z, AXE_GROTTE.x);
-  voute.rotateY(angleGrotte);
-  const tunnel = new Mesh(voute, mGrotte);
-  tunnel.position.set(POINTS_BRUT.G.x + AXE_GROTTE.x * (LONGUEUR_GROTTE / 2 - 0.5), BASE_GROTTE, POINTS_BRUT.G.z + AXE_GROTTE.z * (LONGUEUR_GROTTE / 2 - 0.5));
-  tunnel.castShadow = ombres;
-  // étape C2 : la voûte vient de grotte.glb : ce tube n'est plus ajouté
   // Un seul relief : un affleurement rocheux bas, moussu, dont la grotte s'ouvre à la base, là où la rivière
   // s'engouffre. Une rangée de rochers fait la face (au-dessus de l'arche, et de part et d'autre sur le sol), d'autres
   // couvrent le dessus jusqu'au fond ; de la mousse coiffe les rochers du haut ; des racines pendent devant l'entrée.
@@ -1308,99 +1249,13 @@ function fondDeGrotte(grotte, ombres, temps) {
     const courbe = new CatmullRomCurve3([new Vector3(pp.x, hautVoute + 0.05, pp.z), new Vector3(pp.x + 0.04 * Math.cos(k), hautVoute - long * 0.5, pp.z + 0.03 * Math.sin(k)), new Vector3(pp.x - 0.02, hautVoute - long, pp.z + 0.02)]);
     grotte.add(new Mesh(new TubeGeometry(courbe, 6, k % 3 ? 0.01 : 0.018, 4, false), k % 2 ? mRacine : mPendante));
   }
-  // les concrétions : des stalactites qui pendent de la voûte, en grappes, et quelques
-  // draperies ; pierre claire et chaude ; aucune sur le passage de la caméra du film
-  const cone = new ConeGeometry(1, 1, 7, 1); cone.rotateX(Math.PI); cone.translate(0, -0.5, 0);   // la base à l'origine (contre la voûte), la pointe en bas
-  const hasardC = (n) => { const v = Math.sin(n * 91.7 + 13.3) * 43758.5453; return v - Math.floor(v); };
-  const concretions = [];
-  for (let k = 0; k < 420; k++) {
-    const t = 0.8 + 14.2 * hasardC(k), ang = (hasardC(k + 0.31) - 0.5) * 2.2;            // angle depuis le sommet de la voûte
-    const v = Math.sin(ang) * RAYON_GROTTE * 0.92, y = BASE_GROTTE + Math.cos(ang) * RAYON_GROTTE * 0.86;
-    const p = dansGrotteV(t, -v);
-    if (degage(p.x, p.z, 0.2)) continue;
-    const grappe = 0.5 + 0.5 * Math.sin(t * 1.9 + v * 2.3);                              // plus nombreuses par endroits
-    if (hasardC(k + 0.77) > 0.35 + 0.6 * grappe) continue;
-    const long = (0.12 + 0.7 * hasardC(k + 0.5) ** 2) * (0.5 + 0.8 * Math.cos(ang)), large = 0.015 + 0.04 * hasardC(k + 0.9) + long * 0.07;
-    concretions.push([p.x, y + 0.05, p.z, large, long, hasardC(k + 0.13) < 0.12 ? 3.5 : 1]);
-  }
-  const mConcretion = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.55 });
-  const stal = new InstancedMesh(cone, mConcretion, concretions.length), fictifC = new Object3D();
-  concretions.forEach(([x, y, z, l, h, plat], i) => {
-    fictifC.position.set(x, y, z); fictifC.scale.set(l * plat, h, l); fictifC.rotation.set(0, hasardC(i + 4.4) * 6.28, 0); fictifC.updateMatrix();
-    stal.setMatrixAt(i, fictifC.matrix); stal.setColorAt(i, new Color('#b6a387').lerp(new Color('#d2c3a6'), hasardC(i + 2.2)));
-  });
-  // étape C2 : les concrétions viennent de grotte.glb
   return { filets, ecume };
 }
 
-/* --- La catiche et les trésors (étape C), dans le repère resserré ----------------------------------------------
-   Sur le promontoire, une entrée ronde et sombre s'ouvre entre deux gros blocs moussus, coiffée d'un enchevêtrement
-   de branches, de racines et de terre, avec un peu de végétation (tas de branches et rochers
-   moussus). Pas de tuyau ni d'élément artificiel. Les trésors sont posés en arc devant l'entrée, à l'intérieur du cercle
-   que la loutre parcourt en les reniflant (film : 42 cm autour du point des trésors). */
+/* --- Les trésors (étape C), dans le repère resserré : posés en arc devant l'entrée de la catiche (catiche.glb), à
+   l'intérieur du cercle que la loutre parcourt en les reniflant (film : 42 cm autour du point des trésors). */
 const dansGrotteS = (t, v) => { const p = dansGrotteV(t, v); p.z = serre(p.z); return p; };
 const TRESORS_FILM = { t: 6.9, v: 1.35 }, CAIRN_FILM = { t: 7.7, v: 1.2 };
-function construireCatiche(ombres) {
-  const g = new Group(); g.name = 'catiche';
-  const y0 = DESSUS_PROMONTOIRE, hasard = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
-  const forme = lisse(new IcosahedronGeometry(1, 3));
-  {
-    const p = forme.attributes.position, v = new Vector3(), t = [], c = new Color();
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i); const n = v.clone().normalize();
-      v.multiplyScalar(1 + 0.05 * Math.sin(v.x * 4.7 + v.y * 2.1) + 0.03 * Math.sin(v.z * 7.1));
-      p.setXYZ(i, v.x, v.y, v.z);
-      c.set('#6c5c4a').lerp(new Color('#7f6c56'), 0.5 + 0.5 * Math.sin(v.x * 3.1 + v.z * 2.3));
-      c.lerp(new Color('#46623f'), lisser(0.2, 0.55, n.y + 0.2 * Math.sin(v.x * 6 + v.z * 5)) * 0.95);
-      t.push(c.r, c.g, c.b);
-    }
-    forme.setAttribute('color', new Float32BufferAttribute(t, 3)); forme.computeVertexNormals();
-  }
-  const mBloc = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-  const sortie = AXE_GROTTE.clone().multiplyScalar(-0.85).addScaledVector(GAUCHE_GROTTE, -0.55).normalize();   // l'entrée regarde vers l'entrée de la grotte (et le ruisseau)
-  const bloc = (t, v, dy, sx, sy, sz, rot) => { const b = new Mesh(forme, mBloc), p = dansGrotteS(t, v); b.position.set(p.x, y0 + dy, p.z); b.scale.set(sx, sy, sz); b.rotation.y = rot; b.castShadow = b.receiveShadow = ombres; g.add(b); return b; };
-  // l'entrée regarde vers l'entrée de la grotte : les trésors sont devant elle ; un bloc de chaque côté, un au dos
-  bloc(7.9, 2.48, 0.22, 0.46, 0.42, 0.42, 0.3);                       // bloc moussu de gauche
-  bloc(8.38, 1.68, 0.2, 0.44, 0.4, 0.46, 1.9);                        // bloc moussu de droite
-  bloc(8.45, 2.45, 0.12, 0.55, 0.32, 0.4, 0.9);                       // le dos, contre lequel s'appuie la terre
-  // la terre qui coiffe l'entrée, entre les deux blocs
-  const mTerre = new MeshStandardMaterial({ color: '#4a3b2d', roughness: 1 });
-  { const p = dansGrotteS(8.15, 2.1); const t = new Mesh(new SphereGeometry(1, 20, 14), mTerre); t.position.set(p.x, y0 + 0.42, p.z); t.scale.set(0.5, 0.26, 0.42); t.rotation.y = Math.atan2(sortie.x, sortie.z); t.castShadow = ombres; g.add(t); }
-  // l'entrée : une ouverture ronde et sombre (une cavité, pas un trou noir plat : un fond qui recule dans l'ombre)
-  const pE = dansGrotteS(7.85, 1.95);
-  const mNoir = new MeshStandardMaterial({ color: '#120f0c', roughness: 1, side: BackSide });
-  const creux = new Mesh(new SphereGeometry(0.2, 18, 12), mNoir); creux.position.set(pE.x, y0 + 0.17, pE.z); creux.scale.set(1, 0.9, 1.4); g.add(creux);
-  const bord = new Mesh(new TorusGeometry(0.19, 0.045, 8, 22), mTerre); bord.position.set(pE.x + sortie.x * 0.1, y0 + 0.17, pE.z + sortie.z * 0.1); bord.lookAt(bord.position.clone().add(sortie)); g.add(bord);
-  const ombre = new Mesh(new CircleGeometry(0.17, 20), new MeshBasicMaterial({ color: '#0d0b09' })); ombre.position.set(pE.x + sortie.x * 0.09, y0 + 0.17, pE.z + sortie.z * 0.09); ombre.lookAt(ombre.position.clone().add(sortie)); g.add(ombre);
-  // l'enchevêtrement de branches sur la terre et les blocs, et quelques racines qui retombent devant l'entrée
-  const mBranche = new MeshStandardMaterial({ color: '#4d4237', roughness: 1, flatShading: true });
-  const mBranche2 = new MeshStandardMaterial({ color: '#5e5346', roughness: 1, flatShading: true });
-  const centre = dansGrotteS(8.15, 2.1);
-  for (let k = 0; k < 60; k++) {
-    const a = hasard(k) * Math.PI * 2, l = 0.35 + 0.55 * hasard(k + 0.3), h = 0.38 + 0.28 * hasard(k + 0.6);
-    const cx = centre.x + Math.cos(a) * 0.42 * hasard(k + 0.9), cz = centre.z + Math.sin(a) * 0.42 * hasard(k + 0.1);
-    const b = new Vector3(Math.cos(a + 1.2), 0.25 * (hasard(k + 0.4) - 0.5), Math.sin(a + 1.2)).normalize();
-    const p0 = new Vector3(cx, y0 + h, cz).addScaledVector(b, -l / 2), p1 = new Vector3(cx, y0 + h + 0.05 * (hasard(k + 0.7) - 0.5), cz).addScaledVector(b, l / 2);
-    const mid = p0.clone().lerp(p1, 0.5); mid.y += 0.04;
-    const tige = new Mesh(new TubeGeometry(new CatmullRomCurve3([p0, mid, p1]), 5, 0.008 + 0.012 * hasard(k + 0.2), 4, false), k % 3 ? mBranche : mBranche2);
-    tige.castShadow = ombres; g.add(tige);
-  }
-  for (let k = 0; k < 7; k++) {
-    const v = -0.18 + k * 0.06, x0 = pE.x + sortie.x * 0.12 + GAUCHE_GROTTE.x * 0 + AXE_GROTTE.x * v, z0 = pE.z + sortie.z * 0.12 + AXE_GROTTE.z * v, long = 0.12 + 0.18 * hasard(k + 3.3);
-    const c = new CatmullRomCurve3([new Vector3(x0, y0 + 0.4, z0), new Vector3(x0 + sortie.x * 0.04, y0 + 0.4 - long * 0.5, z0 + sortie.z * 0.04), new Vector3(x0 + sortie.x * 0.03, y0 + 0.4 - long, z0 + sortie.z * 0.03)]);
-    g.add(new Mesh(new TubeGeometry(c, 6, 0.006, 4, false), mBranche));
-  }
-  // un peu de végétation : des brins d'herbe et de petites fougères sur la terre
-  const mFeuille = new MeshStandardMaterial({ color: '#4b6342', roughness: 1, side: DoubleSide });
-  for (let k = 0; k < 14; k++) {
-    const a = hasard(k + 7) * Math.PI * 2, rr = 0.15 + 0.3 * hasard(k + 8);
-    const f = new Mesh(new PlaneGeometry(0.04, 0.16 + 0.1 * hasard(k + 9)), mFeuille);
-    f.position.set(centre.x + Math.cos(a) * rr, y0 + 0.55 + 0.05 * hasard(k + 4) - rr * 0.35, centre.z + Math.sin(a) * rr);
-    f.rotation.set((hasard(k + 5) - 0.5) * 0.8, a, (hasard(k + 6) - 0.5) * 0.8); g.add(f);
-  }
-  return g;
-}
-/* Pose les trésors (fichier tresors.glb) : en arc devant l'entrée, abîmés, de travers ; le cairn à sa place du film. */
 /* Une forme lue dans un fichier 3D compressé (quantifié) : ses sommets reviennent en nombres flottants, et la place de
    son objet (qui porte la mise à l'échelle de la quantification) est appliquée à la forme elle-même. */
 function formeAPlat(o) {
@@ -1416,6 +1271,7 @@ function formeAPlat(o) {
   return g;
 }
 
+/* Pose les trésors (fichier tresors.glb) : en arc devant l'entrée, abîmés, de travers ; le cairn à sa place du film. */
 function placerTresors(scene, groupe) {
   const y0 = DESSUS_PROMONTOIRE;
   const places = {

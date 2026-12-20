@@ -5,16 +5,16 @@
     "La première quête a plusieurs variantes datées. Une seule est active : celle que nomme variante_active (le_q, instagram ou newsletter). Le script applique la variante active au repère, au menu, au dialogue et au bouton.",
     "debut et fin sont des dates au format AAAA-MM-JJ ; null veut dire que la date n'est pas encore fixée.",
     "dialogue est la liste des courtes lignes de la boîte de dialogue, une ligne par élément.",
-    "Les liens écrits dans liens-v2/index.html servent quand le script ne tourne pas : à la bascule de variante, les y reporter aussi.",
-    "accueil : position de chaque repère sur l'image d'accueil, en pourcentage de l'image (x depuis la gauche, y depuis le haut), par format. Calculée en projetant les points 3D depuis le départ A. À recalculer et à reporter dans liens-v2/index.html si le monde ou le cadrage changent.",
+    "Les liens écrits dans liens/index.html servent quand le script ne tourne pas : à la bascule de variante, les y reporter aussi.",
+    "accueil : position de chaque repère sur l'image d'accueil, en pourcentage de l'image (x depuis la gauche, y depuis le haut), par format. Calculée en projetant les points 3D depuis le départ A. À recalculer et à reporter dans liens/index.html si le monde ou le cadrage changent.",
     "textes_provisoires : la liste des clés dont le texte est provisoire, à remplacer en phase 4.",
-    "Les textes de l'accueil (titre, invitation « Le mini-jeu se charge… » puis « Toucher pour lancer », « ou passer l'animation », attente « La loutre fouille dans son sac… », menu) sont écrits dans liens-v2/index.html, car ils doivent s'afficher sans script. Ceux de l'invitation et de l'attente sont provisoires."
+    "Les textes de l'accueil (titre, invitation « Le mini-jeu se charge… » puis « Toucher pour lancer », « ou passer l'animation », attente « La loutre fouille dans son sac… », menu) sont écrits dans liens/index.html, car ils doivent s'afficher sans script. Ceux de l'invitation et de l'attente sont provisoires."
   ],
   "textes_provisoires": [
     "interface.reprendre",
     "interface.lancer_menu",
     "interface.objets",
-    "destinations[].quete",
+    "destinations[q].variantes[instagram].quete",
     "destinations[].bouton",
     "destinations[q].variantes[instagram].dialogue",
     "destinations[q].variantes[instagram].libelle",
@@ -101,7 +101,7 @@
           "libelle": "Le Q",
           "adresse": "/le-q/?source=liens",
           "bouton": "Ouvrir Le Q",
-          "quete": "Rejoindre l'autre loutre",
+          "quete": "Laisser un message à la rivière",
           "dialogue": [
             "Sal(o)utre ! Nous, les loutres d'Europe, on vit chacune de notre côté, mais on se laisse des messages le long de la rivière. Je guette les passants pour Camille, qui en récolte aussi : Le Q, quelques questions sur tes écrans, tes engagements et l'art. Anonyme, pas la rivière à boire, et pour la bonne cause. Tu joues le jeu ?"
           ]
@@ -135,7 +135,7 @@
       "libelle": "LUNTRAE.fr",
       "adresse": "/",
       "bouton": "Entrer sur le site",
-      "quete": "Remonter jusqu'à la grotte",
+      "quete": "Suivre le courant jusqu'à la grotte",
       "accueil": { "portrait": { "x": 71.6, "y": 48 }, "paysage": { "x": 74.5, "y": 53 } }
     },
     {
@@ -143,7 +143,7 @@
       "libelle": "Projets",
       "adresse": "/projets/",
       "bouton": "Voir les projets",
-      "quete": "Bâtir le cairn de la catiche",
+      "quete": "Retrouver la catiche aux trésors",
       "accueil": { "portrait": { "x": 81.6, "y": 46.1 }, "paysage": { "x": 81.9, "y": 49 } }
     }
   ]

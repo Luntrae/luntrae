@@ -39,20 +39,7 @@ export function champPour(rapport) {
 }
 
 /* --- Caméra : à la troisième personne, derrière et au-dessus de la loutre ---------------------------------- */
-const RECUL = 3;          // mètres derrière la loutre
-const HAUTEUR = 1.6;      // mètres au-dessus de son sol
-const VISEE = 4;          // le regard est porté à 4 m devant elle
-const HAUTEUR_VISEE = 0;
 
-/* Pose idéale de la caméra pour une loutre donnée. base : la hauteur de son sol (ou de la surface de l'eau).
-   baisse : de combien de mètres le regard s'abaisse ; la loutre remonte alors à l'écran (pendant un dialogue,
-   pour qu'elle reste visible au-dessus de la boîte de dialogue et des boutons du bas). */
-function poseIdeale(position, base, cap, sortie = { camera: new Vector3(), visee: new Vector3() }, baisse = 0) {
-  const avant = avantDuCap(cap);
-  sortie.camera.set(position.x - avant.x * RECUL, base + HAUTEUR, position.z - avant.z * RECUL);
-  sortie.visee.set(position.x + avant.x * VISEE, base + HAUTEUR_VISEE - baisse, position.z + avant.z * VISEE);
-  return sortie;
-}
 
 /* Pose de l'accueil (la loutre au départ A, à l'arrêt) : plus basse et plus rasante que le suivi, en trois-quarts
    arrière droit, pour qu'on voie la tête, les épaules, les pattes et le sac. En paysage, le regard monte un peu pour
@@ -261,58 +248,6 @@ export class Scene3D {
     this.suivreOmbre();
   }
 
-  /* Suivi lissé : la caméra rejoint sa pose idéale en douceur, les virages sont amortis. Pendant une quête, elle
-     rejoint de même le plan de la quête, puis revient au suivi.
-     Avec coupes (mouvement réduit), elle reste fixe et ne saute à la pose idéale que quand la loutre s'éloigne, ou
-     d'un plan à l'autre. */
-  suivre(dt, { coupes = false } = {}) {
-    if (this.plan) { this.cible.camera.copy(this.plan.camera); this.cible.visee.copy(this.plan.visee); }
-    else if (this.deplacement.noeud === 'A' && !this.deplacement.enRoute) poseAccueil(this.deplacement.position, this.baseLoutre(), 0, formatPour(this.largeur / this.hauteur), this.cible);
-    else poseIdeale(this.deplacement.position, this.baseLoutre(), this.deplacement.cap, this.cible, this.baisseVisee);
-    if (coupes) {
-      const changement = this.baisseAppliquee !== this.baisseVisee || this.planApplique !== this.plan;
-      this.baisseAppliquee = this.baisseVisee;
-      this.planApplique = this.plan;
-      const loin = changement || this.camera.position.distanceTo(this.cible.camera) > 7;
-      const projete = this.deplacement.position.clone().project(this.camera);
-      const horsCadre = Math.abs(projete.x) > 0.8 || Math.abs(projete.y) > 0.85 || projete.z > 1;
-      if (loin || horsCadre) { this.camera.position.copy(this.cible.camera); this.viseeActuelle.copy(this.cible.visee); }
-    } else {
-      // Vers un plan de quête, la caméra va un peu plus vite (le plan doit être en place pour le moment qu'il montre) ;
-      // en le quittant, elle revient au suivi plus posément.
-      if (this.planPrecedent && !this.plan) this.sortiePlan = 1.4;
-      this.planPrecedent = this.plan;
-      this.sortiePlan = Math.max(0, (this.sortiePlan || 0) - dt);
-      const vif = this.plan ? 1.7 : this.sortiePlan > 0 ? 0.65 : 1;
-      // En mouvement seulement, la loutre reste dans le cadre : la cible de la visée la rattrape si elle en sort.
-      // (À l'arrêt, plus aucune correction après le lissage : la caméra se pose et ne bouge plus.)
-      if (this.deplacement.enRoute || this.sortiePlan > 0) {
-        const o = this.deplacement.position, p = this.tamponCadre ??= new Vector3();
-        p.copy(o).setY(this.baseLoutre() + 0.25).project(this.camera);
-        if (Math.abs(p.x) > 0.6 || Math.abs(p.y) > 0.6 || p.z > 1) this.cible.visee.lerp(p.copy(o).setY(this.baseLoutre() + 0.2), 0.5);
-      }
-      this.camera.position.lerp(this.cible.camera, 1 - Math.exp(-dt * 2.6 * vif));
-      this.viseeActuelle.lerp(this.cible.visee, 1 - Math.exp(-dt * 3.2 * vif));
-    }
-    // Jamais au ras de l'eau ni dans le sol, même en passant d'un plan de quête au suivi ; jamais collée à la loutre.
-    // Cause du tremblement à l'arrêt (relevée le 19 décembre) : une correction de la visée appliquée après le lissage
-    // se battait avec lui à chaque image (37 mm d'aller-retour pendant le dialogue du Q). Elle agit maintenant sur la
-    // cible, avant le lissage, et seulement en mouvement.
-    const c = this.camera.position, dedans = dansLaGrotte(c.x, c.z);
-    if (!coupes) {
-      const o = this.deplacement.position, dx = c.x - o.x, dz = c.z - o.z, dh = Math.hypot(dx, dz), mini = 1.25;
-      if (dh < mini && dh > 1e-3) { const k = 1 + (mini / dh - 1) * Math.min(1, dt * 8); c.x = o.x + dx * k; c.z = o.z + dz * k; }
-    }
-    let plancher = hauteurSol(c.x, c.z) + 0.3;
-    if (dedans < 0.3) plancher = Math.max(plancher, niveauEau(c.x, c.z) + 0.35);
-    if (c.y < plancher) c.y = coupes ? plancher : c.y + (plancher - c.y) * Math.min(1, dt * 10);
-    this.camera.lookAt(this.viseeActuelle);
-    this.suivreOmbre();
-    // Dans la grotte : pas de contours sur la roche, et une brume beaucoup plus légère (le ruisseau reste lisible).
-    if (this.contours) this.contours.passe.uniforms.forceGlobale.value = 1 - dedans;
-    this.scene.fog.near = 12 + 18 * dedans;
-    this.scene.fog.far = 85 + 140 * dedans;
-  }
 
   /* La zone d'ombre portée suit la loutre (sur ordinateur seulement). */
   suivreOmbre() {
@@ -396,24 +331,6 @@ export class Scene3D {
     let o = touche.object;
     while (o && !o.userData.destination && o !== this.pnj) o = o.parent;
     return o === this.pnj ? 'q' : o?.userData.destination ?? null;
-  }
-
-  /* Positions de l'accueil, en pourcentage de l'image, pour les waypoints HTML et l'invitation sur la loutre. */
-  positionsAccueil() {
-    const pourcent = (p) => {
-      const e = this.projeter(p);
-      return { x: Math.round(e.x / this.largeur * 1000) / 10, y: Math.round(e.y / this.hauteur * 1000) / 10 };
-    };
-    // L'invitation : juste sous la loutre en portrait (un point au sol, un peu en deçà d'elle), à sa droite en paysage
-    // (à hauteur de son dos).
-    const loutre = this.deplacement.position.clone();
-    if (formatPour(this.largeur / this.hauteur) === 'portrait') loutre.y -= 0.03; else loutre.y += 0.25;
-    return {
-      q: pourcent(this.monde.ancres.q),
-      site: pourcent(this.monde.ancres.site),
-      projets: pourcent(this.monde.ancres.projets),
-      loutre: pourcent(loutre)
-    };
   }
 
   detruire() {

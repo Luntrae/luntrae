@@ -16,10 +16,10 @@
    (une séquence se joue), « retour » (fondu vers l'accueil). La pause (menu ouvert, onglet masqué) arrête la boucle.
    États d'une quête : « a_faire », « faite ». */
 
-import { Vector3, Mesh, SphereGeometry, RingGeometry, MeshBasicMaterial, DoubleSide, PointLight } from 'three';
+import { Vector3 } from 'three';
 import { Scene3D, CAP_ACCUEIL } from './scene.js';
 import { Hud } from './hud.js';
-import { POINTS, niveauEau } from './monde.js';
+import { niveauEau } from './monde.js';
 import { capVers, avantDuCap, appui, ecartAngle } from './loutre.js';
 import { chargerFilm } from './film.js';
 
@@ -246,9 +246,8 @@ export function creerPartie({ zone, conteneurScene, plan, modeles, film: donnees
     partie.vers = n;
     deplacement.contreCourant = n < partie.etape; // revenir, c'est remonter le courant
     majEtats();
-    if (film) { hud.masquerTitre(); if (film.partir(partie.etape, n)) partie.etat = 'route'; return; }
-    if (deplacement.allerVers(NOEUD_ETAPE[n])) partie.etat = 'route';
-    else arrivee(NOEUD_ETAPE[n]);
+    hud.masquerTitre();
+    if (film?.partir(partie.etape, n)) partie.etat = 'route';
   }
   const avancer = () => allerAEtape(partie.etape + 1);  // suivre le courant
   const reculer = () => allerAEtape(partie.etape - 1);  // remonter le courant
@@ -285,20 +284,6 @@ export function creerPartie({ zone, conteneurScene, plan, modeles, film: donnees
   function majCourant() {
     const libre = partie.etat === 'attente';
     hud.afficherCourant({ avancer: libre && partie.etape < 3, reculer: libre && partie.etape > 0 });
-  }
-
-  /* --- Arrivées et quêtes ------------------------------------------------------------------------------ */
-  function arrivee(noeud) {
-    partie.etat = 'attente';
-    partie.etape = partie.vers ?? partie.etape;
-    partie.vers = null;
-    if (noeud === 'Q') lancerSequence(queteQ);
-    else if (noeud === 'G') lancerSequence(queteSite);
-    else if (noeud === 'C') lancerSequence(queteProjets);
-    else { // retour au départ A : pas de quête
-      partie.derniereAction = partie.horloge;
-      majEtats(); majCourant(); sauver();
-    }
   }
 
   /* Étape D : arrivée au bout d'une tranche du film. La quête du lieu se fait sans chorégraphie de jeu : le film
@@ -345,22 +330,6 @@ export function creerPartie({ zone, conteneurScene, plan, modeles, film: donnees
     setTimeout(() => hud.notifier(`${textes.succes} : ${texte}`, 'notification--succes'), delai);
   }
 
-  async function lancerSequence(sequence) {
-    partie.etat = 'quete';
-    partie.interruptible = false;
-    const jeton = partie.jeton;
-    try {
-      await sequence(jeton);
-    } catch (e) { surErreur(e); return; }
-    if (jeton !== partie.jeton) return;
-    deplacement.manuel = false;
-    partie.interruptible = false;
-    partie.etat = deplacement.enRoute ? 'route' : 'attente';
-    partie.derniereAction = partie.horloge;
-    if (partie.etat === 'attente') { majEtats(); majCourant(); }
-    sauver();
-  }
-
   /* Pendant la fin d'une séquence, le visiteur a de nouveau la main : flèches, waypoints, bouton d'ouverture. S'il
      repart, la fin de la séquence s'arrête (interrompre). */
   function liberer() {
@@ -375,361 +344,15 @@ export function creerPartie({ zone, conteneurScene, plan, modeles, film: donnees
   function afficherDialogue(lignes) { hud.afficherDialogue(lignes); s3d.baisseVisee = lignes.length ? 1.8 : 0; }
   function masquerDialogue() { hud.masquerDialogue(); s3d.baisseVisee = 0; }
 
-  const tourner = (cap, duree = 0.45) => { deplacement.capCible = cap; return attendre(duree); };
-
   /* --- Outils de placement ------------------------------------------------------------------------------- */
   /* Repère de la loutre pour un cap : avant, droite. Un point (x, z) du modèle (x à droite, -z devant) dans le monde. */
   const droiteDuCap = (cap) => new Vector3(Math.cos(cap), 0, -Math.sin(cap));
   function versMonde(origine, cap, x, y, z) {
     return origine.clone().addScaledVector(droiteDuCap(cap), x).addScaledVector(avantDuCap(cap), -z).setY(origine.y + y);
   }
-  /* Origine du modèle de la loutre dans le monde (au sol ou sous la surface), à sa place actuelle. */
-  const origineLoutre = () => new Vector3(deplacement.position.x, appui(deplacement.position.x, deplacement.position.z).hauteur, deplacement.position.z);
 
-  /* Place la loutre en un point, sans transition (pour enchaîner deux clips dont le second commence décalé). */
-  function teleporter(p) {
-    const a = appui(p.x, p.z);
-    deplacement.position.set(p.x, a.hauteur + (a.profondeur > 0.12 ? 0.17 : 0.12), p.z);
-    deplacement.yRef = deplacement.position.y;
-    deplacement.precedente.copy(deplacement.position);
-  }
-
-  /* Déplace la loutre jusqu'à un point, à vitesse constante, tournée vers lui. Son allure (galop, marche, nage)
-     suit d'elle-même sa vitesse et le milieu. */
-  async function deplacerVers(cible, vitesse) {
-    const depart = deplacement.position.clone();
-    const d = Math.hypot(cible.x - depart.x, cible.z - depart.z);
-    if (d < 0.02) return;
-    deplacement.capCible = capVers(cible.x - depart.x, cible.z - depart.z);
-    await animer(d / vitesse, (t) => {
-      const x = depart.x + (cible.x - depart.x) * t, z = depart.z + (cible.z - depart.z) * t;
-      const a = appui(x, z);
-      deplacement.position.set(x, a.hauteur + (a.profondeur > 0.12 ? 0.17 : 0.12), z);
-      deplacement.yRef = deplacement.position.y;
-    });
-  }
-
-  /* Joue un clip imposé sur la loutre (la quête reprend la main sur l'allure). */
-  function imposer(nom, options = {}) { deplacement.clipImpose = nom; L.jouer(nom, options); }
-  function rendreAllure() { deplacement.clipImpose = null; }
-
-  /* Fait tourner le PNJ vers un cap, en douceur. */
-  function tournerPnj(cap, duree) {
-    const depart = pnj.rotation.y, ecart = ecartAngle(depart, cap);
-    return animer(duree, (t) => { pnj.rotation.y = depart + ecart * adoucir(t); });
-  }
-  function placerPnj(p, cap) { pnj.position.set(p.x, appui(p.x, p.z).hauteur, p.z); pnj.rotation.y = cap; }
-
-  /* --- Quête du Q : la rencontre, dans la rivière, au bord de l'étape ----------------------------------------
-     Deux amies se retrouvent. Le PNJ attend dans l'eau ; la loutre y entre et le rejoint. Elles chahutent : une
-     poursuite en rond avec une roulade (le même clip, décalé d'une demi-période pour le PNJ), dans les éclaboussures ;
-     puis un salut bref, museau contre museau, moins d'une seconde ; enfin elles s'écartent et restent côte à côte, de
-     biais, à une longueur de corps, pendant le dialogue. Jamais immobiles nez à nez. */
-  const RAYON_RONDE = 0.55;          // rayon du cercle de la ronde dans le clip
-  const ECHELLE_PNJ = 0.92;
-  const ECART_SALUT = 0.74;          // écart des origines pendant le salut : les museaux se touchent
-  const ECART_FINAL = 1.2;           // côte à côte, environ une longueur de corps entre elles
-  const VITESSE_RONDE = 1.25;        // la ronde (3 s) se joue en 2,4 s
-
-  /* Géométrie de la rencontre : centre du cercle, direction de la loutre vers le PNJ, côté de la caméra, et les
-     places finales, côte à côte, tournées vers la caméra et un peu l'une vers l'autre. */
-  function rencontre() {
-    const repos = pnj.userData.repos, q = monde.graphe.positions.Q;
-    const u = new Vector3(repos.x - q.x, 0, repos.z - q.z).normalize();
-    const centre = repos.clone().addScaledVector(u, -RAYON_RONDE * ECHELLE_PNJ);
-    const cote = new Vector3(-u.z, 0, u.x);
-    if (cote.z < 0) cote.negate(); // du côté de l'amont, comme la caméra de suivi
-    const versLoutre = cote.clone().addScaledVector(u, 0.35), versPnj = cote.clone().addScaledVector(u, -0.35);
-    return {
-      u, centre, cote, capFace: capVers(u.x, u.z), capFacePnj: capVers(-u.x, -u.z),
-      finLoutre: centre.clone().addScaledVector(u, -ECART_FINAL / 2).addScaledVector(cote, 0.12),
-      finPnj: centre.clone().addScaledVector(u, ECART_FINAL / 2).addScaledVector(cote, -0.05),
-      capFinLoutre: capVers(versLoutre.x, versLoutre.z), capFinPnj: capVers(versPnj.x, versPnj.z)
-    };
-  }
-
-  /* Plan de la rencontre : proche, de trois quarts, à faible hauteur ; les deux loutres au milieu de l'écran,
-     au-dessus de la boîte de dialogue. */
-  function planRencontre({ u, centre, cote }) {
-    const biais = 0.6;               // radians vers l'arrière de la loutre : la paire est vue en biais, moins large
-    const dir = cote.clone().multiplyScalar(Math.cos(biais)).addScaledVector(u, -Math.sin(biais)).normalize();
-    const base = appui(centre.x, centre.z).hauteur + 0.2;
-    const portrait = s3d.largeur < s3d.hauteur;
-    return {
-      camera: centre.clone().addScaledVector(dir, portrait ? 1.95 : 1.8).setY(base + (portrait ? 0.85 : 0.58)),
-      visee: centre.clone().setY(base + (portrait ? -0.1 : 0.03))
-    };
-  }
-
-  /* Les deux amies côte à côte (fin de la rencontre), et le plan de la rencontre. */
-  function poserRencontre() {
-    const r = rencontre();
-    teleporter(r.finLoutre);
-    deplacement.cap = deplacement.capCible = r.capFinLoutre;
-    deplacement.arete = { a: 'Q', b: 'W1' };
-    deplacement.appliquer(0);
-    placerPnj(r.finPnj, r.capFinPnj);
-    P.jouer('nage', { fondu: 0, vitesse: 0.35 });
-    partie.pnjLibre = false;
-    s3d.plan = planRencontre(r);
-  }
-
-  /* Le PNJ nage jusqu'à un point en se tournant vers un cap. */
-  function deplacerPnj(cible, cap, duree) {
-    const depart = pnj.position.clone(), capDepart = pnj.rotation.y, ecart = ecartAngle(capDepart, cap);
-    P.jouer('nage', { fondu: 0.3, vitesse: 0.9 });
-    return animer(duree, (t) => {
-      const k = adoucir(t);
-      placerPnj(depart.clone().lerp(cible, k), capDepart + ecart * k);
-    });
-  }
-
-  /* Éclaboussures : de petites gerbes de vraies gouttes, étirées dans le sens de leur vol, qui jaillissent et
-     retombent, et une couronne d'eau claire qui s'élargit à la surface (pas en mouvement réduit). */
-  const gouttes = [];
-  const formeGoutte = new SphereGeometry(1, 6, 4);
-  const matGoutte = new MeshBasicMaterial({ color: '#b9cad3', transparent: true, opacity: 0.7, depthWrite: false });
-  const formeCouronne = new RingGeometry(0.7, 1, 24);
-  const axeY = new Vector3(0, 1, 0);
-  function eclabousser(objet) {
-    if (reduit()) return;
-    const p = objet.getWorldPosition(new Vector3());
-    const surface = appui(p.x, p.z).hauteur + 0.2;
-    const a0 = Math.random() * Math.PI * 2;
-    for (let k = 0; k < 11; k++) {
-      const s = new Mesh(formeGoutte, matGoutte.clone());
-      const a = a0 + (k - 5) * 0.22, v = 0.5 + Math.random() * 0.45;
-      s.position.set(p.x + Math.cos(a) * 0.15, surface, p.z + Math.sin(a) * 0.15);
-      s.userData = { vitesse: new Vector3(Math.cos(a) * v * 0.6, 0.9 + Math.random() * 0.8, Math.sin(a) * v * 0.6), vie: 0, surface, taille: 0.0035 + Math.random() * 0.003 };
-      s3d.scene.add(s);
-      gouttes.push(s);
-    }
-    const c = new Mesh(formeCouronne, new MeshBasicMaterial({ color: '#d4e0e6', transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide }));
-    c.rotation.x = -Math.PI / 2;
-    c.position.set(p.x, surface + 0.01, p.z);
-    c.userData = { couronne: true, vie: 0 };
-    s3d.scene.add(c);
-    gouttes.push(c);
-  }
-  function animerGouttes(dt) {
-    for (let i = gouttes.length - 1; i >= 0; i--) {
-      const s = gouttes[i], u = s.userData;
-      u.vie += dt;
-      if (u.couronne) {
-        s.scale.setScalar(0.08 + u.vie * 0.6);
-        s.material.opacity = 0.5 * Math.max(0, 1 - u.vie / 0.6);
-        if (u.vie > 0.6) { s.removeFromParent(); s.material.dispose(); gouttes.splice(i, 1); }
-        continue;
-      }
-      u.vitesse.y -= 6 * dt;
-      s.position.addScaledVector(u.vitesse, dt);
-      // La goutte s'étire dans le sens de son vol.
-      s.quaternion.setFromUnitVectors(axeY, u.vitesse.clone().normalize());
-      s.scale.set(u.taille, u.taille * (1.6 + u.vitesse.length() * 0.5), u.taille);
-      s.material.opacity = 0.7 * Math.max(0, 1 - u.vie / 0.6);
-      if (u.vie > 0.6 || s.position.y < u.surface - 0.03) { s.removeFromParent(); s.material.dispose(); gouttes.splice(i, 1); }
-    }
-  }
-
-  /* Lueur de lune sur l'eau autour des deux amies : une lumière douce au-dessus de la rencontre, allumée tant que la
-     loutre est à l'étape du Q (ou y arrive), éteinte en douceur sinon. */
-  const lueurRencontre = new PointLight('#d4dbe0', 0, 5, 1.2);
-  s3d.scene.add(lueurRencontre);
-  function animerLueurRencontre(dt) {
-    const r = rencontre();
-    lueurRencontre.position.set(r.centre.x, appui(r.centre.x, r.centre.z).hauteur + 2.2, r.centre.z);
-    const cible = partie.etape === 1 || partie.vers === 1 ? 3 : 0;
-    lueurRencontre.intensity += (cible - lueurRencontre.intensity) * (1 - Math.exp(-dt * 2));
-  }
-
-  async function queteQ(jeton) {
-    const d = destinations.q;
-    const r = rencontre();
-    deplacement.manuel = true;
-    deplacement.arete = { a: 'Q', b: 'W1' }; // dans l'eau, la loutre est entre l'étape et l'entrée dans la rivière
-    partie.pnjLibre = false;
-    s3d.plan = planRencontre(r);
-    if (partie.quetes.q === 'faite') {
-      // Retour à l'étape : le dialogue tout de suite ; la loutre rejoint son amie, côte à côte.
-      finirQuete('q', d);
-      afficherDialogue(d.dialogue || []);
-      liberer();
-      deplacerPnj(r.finPnj, r.capFinPnj, 1.2);
-      await deplacerVers(r.finLoutre, 2.2);
-      if (jeton !== partie.jeton) return;
-      await tourner(r.capFinLoutre, 0.5);
-      if (jeton !== partie.jeton) return;
-      P.jouer('nage', { fondu: 0.8, vitesse: 0.35 });
-      return;
-    }
-    // La loutre entre dans l'eau jusqu'au cercle de la ronde ; le PNJ se tourne pour la poursuite.
-    const debutRonde = r.centre.clone().addScaledVector(r.u, -RAYON_RONDE);
-    const capRonde = Math.atan2(r.u.z, -r.u.x); // le centre du cercle à sa gauche
-    tournerPnj(capRonde + Math.PI, 1.2);
-    await deplacerVers(debutRonde, 2.2);
-    if (jeton !== partie.jeton) return;
-    await tourner(capRonde, 0.4);
-    if (jeton !== partie.jeton) return;
-    deplacement.cap = capRonde;
-    // Le chahut : chacune sur le cercle, en se poursuivant, avec une roulade, dans les éclaboussures.
-    imposer('ronde', { fondu: 0.2, boucle: false, vitesse: VITESSE_RONDE });
-    placerPnj(r.centre.clone().addScaledVector(r.u, -RAYON_RONDE * ECHELLE_PNJ), capRonde);
-    P.jouer('ronde', { fondu: 0, boucle: true, vitesse: VITESSE_RONDE, depart: 1.5 });
-    const corpsL = L.modele.getObjectByName('corps'), corpsP = P.modele.getObjectByName('corps');
-    await animer(3 / VITESSE_RONDE, (t) => {
-      if (Math.floor(t * 7) !== Math.floor((t - 0.02) * 7)) eclabousser(Math.floor(t * 7) % 2 ? corpsL : corpsP);
-    });
-    if (jeton !== partie.jeton) return;
-    // Retour à la nage, chacune revenue à son point de départ ; elles se tournent l'une vers l'autre.
-    placerPnj(pnj.userData.repos, capRonde + Math.PI);
-    P.jouer('nage', { fondu: 0, vitesse: 0.5 });
-    rendreAllure();
-    deplacement.capCible = r.capFace;
-    await tournerPnj(r.capFacePnj, 0.4);
-    if (jeton !== partie.jeton) return;
-    // Le salut : elles s'avancent, se touchent le museau un instant (moins d'une seconde), puis s'écartent.
-    const departL = deplacement.position.clone(), departP = pnj.position.clone();
-    const saluL = r.centre.clone().addScaledVector(r.u, -ECART_SALUT / 2), saluP = r.centre.clone().addScaledVector(r.u, ECART_SALUT / 2);
-    await animer(0.35, (t) => { const k = adoucir(t); teleporter(departL.clone().lerp(saluL, k)); placerPnj(departP.clone().lerp(saluP, k), r.capFacePnj); });
-    if (jeton !== partie.jeton) return;
-    await attendre(0.4);
-    if (jeton !== partie.jeton) return;
-    partie.quetes.q = 'faite';
-    finirQuete('q', d);
-    liberer();
-    // Côte à côte, de biais, à une longueur de corps : le dialogue s'affiche (il reste jusqu'au départ de la loutre).
-    deplacerPnj(r.finPnj, r.capFinPnj, 1.1);
-    await deplacerVers(r.finLoutre, 1.6);
-    if (jeton !== partie.jeton) return;
-    afficherDialogue(d.dialogue || []);
-    await tourner(r.capFinLoutre, 0.5);
-    if (jeton !== partie.jeton) return;
-    P.jouer('nage', { fondu: 0.8, vitesse: 0.35 });
-  }
-
-  /* --- Écrevisses : la fiche s'affiche ; une écrevisse est mangée, une autre rangée dans les Trouvailles --------
-     La loutre grimpe sur la première pierre plate et mange l'écrevisse au sol, tête basse ; puis elle va à la
-     seconde, lui retire la tête et range la queue dans la poche de son sac (clip « ranger »). Aucune écrevisse
-     vivante n'est emportée. Un plan rapproché suit le repas. */
-  const DEVANT_GUEULE = 0.36;        // l'écrevisse est à cette distance devant l'origine, sous la gueule (clip manger)
-
-  /* Où se tenir pour avoir une écrevisse sous la gueule, en venant de la position actuelle. */
-  function postePour(e, depuis) {
-    const a = new Vector3(e.position.x - depuis.x, 0, e.position.z - depuis.z).normalize();
-    return { point: e.position.clone().addScaledVector(a, -DEVANT_GUEULE), cap: capVers(a.x, a.z), a };
-  }
-
-  /* Plan rapproché du repas : de côté et un peu en avant, bas, pour voir la tête penchée sur l'écrevisse (vue de
-     côté, elle ne paraît pas lourde), du côté où se trouve déjà la caméra pour ne pas passer au-dessus de la loutre. */
-  function planRepas(poste, e) {
-    let cote = droiteDuCap(poste.cap);
-    const vers = s3d.camera.position.clone().sub(poste.point);
-    if (vers.dot(cote) < 0) cote.negate();
-    const base = e.position.y;
-    const portrait = s3d.largeur < s3d.hauteur;
-    // La loutre et son écrevisse ensemble : la caméra regarde entre la gueule et l'écrevisse, de côté et devant.
-    const centre = poste.point.clone().addScaledVector(poste.a, 0.3);
-    return {
-      // Un peu de recul : la loutre entière reste dans le cadre, même dressée pour ranger la queue dans son sac.
-      camera: centre.clone().addScaledVector(poste.a, 0.9).addScaledVector(cote, portrait ? 1.5 : 1.35).setY(base + (portrait ? 0.62 : 0.5)),
-      visee: centre.clone().addScaledVector(poste.a, -0.1).setY(base + (portrait ? 0.02 : 0.1))
-    };
-  }
-
-  /* Le chemin reprend au point le plus proche de la loutre, sans revenir en arrière. */
-  function pointDeReprise(depuis) {
-    const c = deplacement.chemin;
-    if (!c) return null;
-    let meilleur = null;
-    for (let i = deplacement.index; i < c.echantillons.length - 1; i++) {
-      const e = c.echantillons[i];
-      const d = Math.hypot(e.position.x - depuis.x, e.position.z - depuis.z);
-      if (!meilleur || d < meilleur.d) meilleur = { d, i, e };
-    }
-    return meilleur;
-  }
-
-  async function queteEcrevisses(jeton) {
-    deplacement.manuel = true;
-    const [e1, e2] = monde.ecrevisses;
-    const vite = reduit() ? 1.4 : 1;
-    // La première : sur sa pierre plate, mangée au sol.
-    const p1 = postePour(e1, deplacement.position);
-    partie.ficheSur = e1;
-    e1.userData.prise = true;
-    s3d.plan = planRepas(p1, e1);
-    await deplacerVers(p1.point, 2.5);
-    if (jeton !== partie.jeton) return;
-    await tourner(p1.cap, 0.25);
-    if (jeton !== partie.jeton) return;
-    imposer('manger', { fondu: 0.25, vitesse: 1.5 * vite });
-    const echelle = e1.scale.x;
-    // L'écrevisse reste visible pendant le repas, et n'est mangée qu'à la fin.
-    await animer(1.8 / vite, (t) => e1.scale.setScalar(echelle * (1 - adoucir(Math.max(0, (t - 0.7) / 0.3)))));
-    e1.visible = false;
-    if (jeton !== partie.jeton) return;
-    // Mangée : la Faim remonte, la Santé de la rivière aussi, l'eau commence à s'éclaircir.
-    varierJauges({ faim: APRES_ECREVISSES.faim, sante: (DEPART.sante + APRES_ECREVISSES.sante) / 2 });
-    rendreAllure();
-    // La seconde : la tête retirée, la queue rangée dans la poche du sac.
-    const p2 = postePour(e2, deplacement.position);
-    partie.ficheSur = e2;
-    e2.userData.prise = true;
-    s3d.plan = planRepas(p2, e2);
-    await deplacerVers(p2.point, 2.5);
-    if (jeton !== partie.jeton) return;
-    await tourner(p2.cap, 0.25);
-    if (jeton !== partie.jeton) return;
-    imposer('manger', { fondu: 0.2, vitesse: 1.5 * vite });
-    await attendre(0.5 / vite);
-    if (jeton !== partie.jeton) return;
-    // La queue passe dans la gueule de la loutre ; le reste de l'écrevisse, tête retirée, reste inerte sur la pierre.
-    const queue = e2.userData.personnage.queue;
-    L.tete.attach(queue);
-    queue.position.set(0, 0.13, -0.005);
-    e2.userData.inerte = true;
-    if (e2.userData.personnage.actuel) e2.userData.personnage.actuel.paused = true;
-    imposer('ranger', { fondu: 0.2, boucle: false, vitesse: 1.6 * vite });
-    await attendre(1.3 / 1.6 / vite);
-    queue.visible = false;
-    if (jeton !== partie.jeton) return;
-    ajouterTrouvaille('queue');
-    hud.notifier(textes.espece_retiree);
-    varierJauges({ sante: APRES_ECREVISSES.sante });
-    partie.ficheSur = null;
-    await animer(0.6 / vite, (t) => e2.scale.setScalar(1 - adoucir(t)));
-    e2.visible = false;
-    if (jeton !== partie.jeton) return;
-    rendreAllure();
-    // Retour sur le chemin, un peu plus loin, et suite du trajet.
-    s3d.plan = null;
-    const reprise = pointDeReprise(deplacement.position);
-    if (reprise) {
-      await deplacerVers(reprise.e.position, 2.5);
-      if (jeton !== partie.jeton) return;
-      deplacement.index = reprise.i;
-      deplacement.parcouru = reprise.e.distance;
-    }
-    partie.quetes.ecrevisses = 'faite';
-  }
-
-  /* Site : à l'entrée de la grotte, le titre LUNTRAE.fr apparaît, puis le bouton. */
-  async function queteSite(jeton) {
-    const d = destinations.site;
-    if (partie.quetes.site === 'faite') { finirQuete('site', d); return; }
-    hud.afficherTitre(textes.titre_site);
-    await attendre(1.6);
-    if (jeton !== partie.jeton) return;
-    partie.quetes.site = 'faite';
-    finirQuete('site', d);
-    attendre(2.2).then(() => hud.masquerTitre());
-  }
-
-  /* --- Projets : dans la catiche, la loutre rassemble ses galets ----------------------------------------------
-     Elle ramasse un galet à sa droite dans sa gueule, le pose au sommet du cairn à sa gauche (le cairn monte), puis
-     fait rouler un autre galet entre ses pattes avant (clip « galets »). Le bouton apparaît quand le cairn est monté ;
-     le galet roule encore pendant que le visiteur a la main. Plan sur le cairn. Les positions viennent du clip,
-     mesurées dans le repère de la loutre (x à droite, -z devant). */
+  /* --- Projets : le cairn de la catiche (galets du jeu), monté ou non selon la quête ; positions mesurées dans le
+     repère de la loutre (x à droite, -z devant). */
   const GALETS = {
     porte: [0.144, -0.33],          // le galet à ramasser, sous la gueule (0,6 à 1 s du clip)
     sommet: [-0.286, 0.183, -0.221],// la gueule au-dessus du cairn (2,2 à 2,5 s) : le galet posé au sommet
@@ -763,60 +386,6 @@ export function creerPartie({ zone, conteneurScene, plan, modeles, film: donnees
     galetRoule.position.copy(versMonde(origine, cap, GALETS.roule[0], 0.018, GALETS.roule[1]));
     galetRoule.rotation.set(0, cap, 0);
     return { cap, origine, haut: haut.setY(origine.y + sy) };
-  }
-
-  /* Plan sur le cairn : par-dessus l'épaule gauche de la loutre (le cairn est devant elle, à gauche), à hauteur de
-     loutre ; la caméra reste dans la grotte, du côté de l'entrée. */
-  function planCairn({ cap, origine }) {
-    const avant = avantDuCap(cap), gauche = droiteDuCap(cap).negate();
-    const portrait = s3d.largeur < s3d.hauteur;
-    return {
-      camera: origine.clone().addScaledVector(avant, portrait ? -1.25 : -1.0).addScaledVector(gauche, portrait ? 0.95 : 0.85).setY(origine.y + (portrait ? 1.0 : 0.72)),
-      visee: origine.clone().addScaledVector(avant, 0.35).addScaledVector(gauche, 0.12).setY(origine.y + (portrait ? -0.2 : 0.1))
-    };
-  }
-
-  async function queteProjets(jeton) {
-    const d = destinations.projets;
-    const poste = poserCairn(partie.quetes.projets === 'faite');
-    if (partie.quetes.projets === 'faite') { finirQuete('projets', d); return; }
-    deplacement.manuel = true;
-    s3d.plan = planCairn(poste);
-    await tourner(poste.cap, 0.5);
-    if (jeton !== partie.jeton) return;
-    deplacement.cap = poste.cap;
-    const vitesse = reduit() ? 1.6 : 1.2;
-    imposer('galets', { fondu: 0.3, boucle: false, vitesse });
-    const { cairn, galetPorte, galetRoule } = personnages;
-    // Le galet porté : dans la gueule de la prise à la pose, puis au sommet du cairn.
-    await attendre(GALETS.prise / vitesse);
-    if (jeton !== partie.jeton) return;
-    L.tete.attach(galetPorte);
-    galetPorte.position.set(0, 0.135, -0.01);
-    await attendre((GALETS.pose - GALETS.prise) / vitesse);
-    if (jeton !== partie.jeton) return;
-    galetPorte.visible = false;
-    cairn.getObjectByName('galet_4').visible = true;
-    poserCairn(true);
-    ajouterTrouvaille('galets');
-    partie.quetes.projets = 'faite';
-    finirQuete('projets', d);
-    liberer();
-    // Le galet roule entre les pattes avant.
-    await attendre((GALETS.rouleDebut - GALETS.pose) / vitesse);
-    if (jeton !== partie.jeton) return;
-    const depart = galetRoule.position.clone(), rot = galetRoule.rotation.x;
-    const mains = [new Vector3(), new Vector3()];
-    await animer((GALETS.rouleFin - GALETS.rouleDebut) / vitesse, () => {
-      L.mains[0].getWorldPosition(mains[0]); L.mains[1].getWorldPosition(mains[1]);
-      // Les pattes avancent et reculent l'une après l'autre : le galet roule d'avant en arrière, sur place.
-      const ecart = mains[0].distanceTo(origineLoutre()) - mains[1].distanceTo(origineLoutre());
-      galetRoule.rotation.x = rot + ecart * 12;
-      galetRoule.position.copy(depart).addScaledVector(avantDuCap(poste.cap), ecart * 0.25);
-    });
-    if (jeton !== partie.jeton) return;
-    await attendre(0.4);
-    rendreAllure();
   }
 
   function finirQuete(id, d) {
@@ -862,21 +431,10 @@ export function creerPartie({ zone, conteneurScene, plan, modeles, film: donnees
         if (evt === 'retiree' || evt === 'arrivee+retiree') ecrevisseRetiree();
         if (evt?.startsWith('arrivee') && partie.etat === 'route') arriveeFilm();
         else if (partie.etat === 'route') majEtats(distancesActuelles);
-      } else {
-        // La loutre avance ; à l'arrivée, la quête du lieu se déclenche.
-        const evenement = deplacement.avancer(dt);
-        if (evenement === 'arrivee' && partie.etat === 'route') arrivee(deplacement.noeud);
-        if (partie.etat === 'route' && evenement !== 'arrivee') majEtats(distancesActuelles);
-
-        // Passage aux écrevisses.
-        if (partie.quetes.ecrevisses === 'a_faire' && partie.etat !== 'quete'
-          && Math.hypot(deplacement.position.x - POINTS.E.x, deplacement.position.z - POINTS.E.z) < 1.4) {
-          lancerSequence(queteEcrevisses);
-        }
       }
 
       // Souffle : il baisse en plongée et remonte à la surface. La première plongée débloque un succès.
-      const profondeur = film ? film.profondeur : deplacement.profondeur;
+      const profondeur = film ? film.profondeur : 0;
       if (profondeur > 0.25) succes('premier-plongeon', textes.succes_premier_plongeon);
       const souffle = profondeur > 0.25 ? partie.jauges.souffle - 24 * dt : partie.jauges.souffle + 30 * dt;
       partie.jauges.souffle = Math.max(0, Math.min(100, souffle));
@@ -884,8 +442,6 @@ export function creerPartie({ zone, conteneurScene, plan, modeles, film: donnees
 
       // Les clips de tous les personnages ; les écrevisses, la truite et le PNJ vivent leur vie.
       s3d.animer(dt);
-      animerGouttes(dt);
-      animerLueurRencontre(dt);
       animerEcrevisses(dt, h);
       animerTruite(h);
       if (partie.pnjLibre) { // le PNJ revient doucement à sa place d'attente
@@ -898,7 +454,7 @@ export function creerPartie({ zone, conteneurScene, plan, modeles, film: donnees
       hud.coupDePouce(partie.etat === 'attente' && partie.etape < 3 && h - partie.derniereAction >= COUP_DE_POUCE);
 
       monde.eau.animer(dt, h, !reduit());
-      if (film) film.appliquer(dt, h); else s3d.suivre(dt, { coupes: reduit() });
+      if (film) film.appliquer(dt, h);
       s3d.rendre();
       majInterface();
     } catch (e) {
@@ -1056,8 +612,6 @@ export function creerPartie({ zone, conteneurScene, plan, modeles, film: donnees
       const d = destinations[id];
       hud.afficherAction(d.bouton, d.adresse);
       if (id === 'q') afficherDialogue(d.dialogue || []);
-      // À l'étape du Q, la loutre est restée dans l'eau, museau contre museau avec l'autre.
-      if (id === 'q' && partie.quetes.q === 'faite') poserRencontre();
     }
     majEtats();
     majCourant();
